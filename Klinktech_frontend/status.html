@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Klink Tech - Session active</title>
+
+<!--
+  ============================================================================
+  KLINK TECH - PORTAIL HOTSPOT MIKROTIK
+  ============================================================================
+  Fichier : status.html
+  Emplacement requis : /hotspot/status.html
+  Cette page s'affiche APRES connexion réussie, dans la popup MikroTik
+  (ou dans l'onglet si popup=false). Elle affiche le temps de connexion,
+  les données consommées, et permet à l'utilisateur de se déconnecter.
+
+  Variables RouterOS utilisées :
+  $(username)      -> nom d'utilisateur / ticket connecté
+  $(uptime)        -> durée de connexion actuelle
+  $(session-time-left) -> temps restant (si applicable)
+  $(bytes-in-nice) / $(bytes-out-nice) -> volumes de données formatés
+  $(link-logout)   -> lien/action pour se déconnecter
+  $(link-refresh)  -> lien pour rafraîchir le statut
+  $(refresh-timeout) -> délai d'auto-rafraîchissement recommandé par RouterOS
+  ============================================================================
+-->
+
+<style>
+  :root{
+    --klink-blue: #0072FF;
+    --klink-blue-dark: #0052CC;
+    --klink-bg: #121212;
+    --klink-card: #1f1f1f;
+    --klink-card-border: #2a2a2a;
+    --klink-white: #FFFFFF;
+    --klink-text-muted: #9aa0a6;
+    --klink-success: #2ecc71;
+    --klink-danger: #ff5c5c;
+    --radius: 14px;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  html, body{
+    height:100%;
+    background: var(--klink-bg);
+    color: var(--klink-white);
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  body{
+    background:
+      radial-gradient(circle at 20% 0%, rgba(0,114,255,0.18), transparent 45%),
+      var(--klink-bg);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 20px;
+  }
+
+  .container{
+    width:100%;
+    max-width: 420px;
+  }
+
+  .header{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+    margin-bottom: 22px;
+  }
+
+  .logo-wrap{
+    width: 64px; height:64px;
+    border-radius:16px;
+    background: linear-gradient(145deg, var(--klink-blue), var(--klink-blue-dark));
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 8px 20px rgba(0,114,255,0.35);
+    margin-bottom: 12px;
+  }
+
+  .logo-wrap svg{ width:34px; height:34px; }
+
+  .brand-name{ font-size: 19px; font-weight:800; letter-spacing:1px; }
+  .brand-name span{ color: var(--klink-blue); }
+
+  .brand-tagline{
+    font-size: 11px; color: var(--klink-text-muted);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-top:3px;
+  }
+
+  .status-card{
+    background: var(--klink-card);
+    border: 1px solid var(--klink-card-border);
+    border-radius: var(--radius);
+    padding: 26px 22px;
+    text-align:center;
+  }
+
+  .status-icon{
+    width: 62px; height:62px;
+    border-radius:50%;
+    background: rgba(46,204,113,0.12);
+    border: 1px solid rgba(46,204,113,0.4);
+    display:flex; align-items:center; justify-content:center;
+    margin: 0 auto 14px;
+  }
+
+  .status-icon svg{ width:30px; height:30px; }
+
+  .status-title{
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--klink-success);
+    margin-bottom: 4px;
+  }
+
+  .status-sub{
+    font-size: 13px;
+    color: var(--klink-text-muted);
+    margin-bottom: 22px;
+  }
+
+  .info-list{
+    text-align:left;
+    display:flex;
+    flex-direction:column;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .info-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding: 12px 14px;
+    background: #141414;
+    border: 1px solid var(--klink-card-border);
+    border-radius: 10px;
+  }
+
+  .info-row .label{
+    font-size: 12px;
+    color: var(--klink-text-muted);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+
+  .info-row .value{
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--klink-white);
+  }
+
+  .btn{
+    width:100%;
+    padding: 14px;
+    border:none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor:pointer;
+    margin-bottom: 10px;
+    transition: transform .15s, opacity .2s;
+  }
+  .btn:active{ transform: scale(0.98); }
+
+  .btn-danger{
+    background: linear-gradient(135deg, #ff5c5c, #cc3d3d);
+    color: var(--klink-white);
+    box-shadow: 0 8px 18px rgba(255,92,92,0.25);
+  }
+
+  .btn-outline{
+    background: transparent;
+    border: 1px solid var(--klink-card-border);
+    color: var(--klink-text-muted);
+  }
+
+  .footer-note{
+    text-align:center;
+    font-size: 11px;
+    color: var(--klink-text-muted);
+    margin-top: 20px;
+    line-height: 1.6;
+  }
+
+  .footer-note a{ color: var(--klink-blue); text-decoration:none; }
+
+  /* Popup MikroTik : nécessaire pour que la fenêtre logout reste petite et centrée */
+  .popup-hint{
+    font-size: 10.5px;
+    color: var(--klink-text-muted);
+    text-align:center;
+    margin-top: 14px;
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="logo-wrap">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 3C7.5 3 3.7 5.3 2 8.6L4.4 11C5.7 8.5 8.6 6.7 12 6.7C15.4 6.7 18.3 8.5 19.6 11L22 8.6C20.3 5.3 16.5 3 12 3Z" fill="white"/>
+        <path d="M12 10.3C9.6 10.3 7.5 11.4 6.3 13.2L8.7 15.6C9.4 14.5 10.6 13.8 12 13.8C13.4 13.8 14.6 14.5 15.3 15.6L17.7 13.2C16.5 11.4 14.4 10.3 12 10.3Z" fill="white"/>
+        <circle cx="12" cy="19" r="2.1" fill="white"/>
+      </svg>
+    </div>
+    <div class="brand-name">KLINK<span>TECH</span></div>
+    <div class="brand-tagline">Network &amp; Security Solutions</div>
+  </div>
+
+  <div class="status-card">
+    <div class="status-icon">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M20 6L9 17l-5-5" stroke="#2ecc71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="status-title">Connexion Active</div>
+    <div class="status-sub">Vous êtes connecté au réseau Klink Tech</div>
+
+    <div class="info-list">
+      <div class="info-row">
+        <span class="label">👤 Utilisateur</span>
+        <span class="value">$(username)</span>
+      </div>
+      <div class="info-row">
+        <span class="label">⏱️ Durée de session</span>
+        <span class="value">$(uptime)</span>
+      </div>
+      <div class="info-row">
+        <span class="label">⏳ Temps restant</span>
+        <span class="value">$(session-time-left)</span>
+      </div>
+      <div class="info-row">
+        <span class="label">⬇️ Données reçues</span>
+        <span class="value">$(bytes-in-nice)</span>
+      </div>
+      <div class="info-row">
+        <span class="label">⬆️ Données envoyées</span>
+        <span class="value">$(bytes-out-nice)</span>
+      </div>
+    </div>
+
+    <!-- Bouton de déconnexion natif MikroTik -->
+    <form name="logoutForm" action="$(link-logout)" method="post">
+      <button type="submit" class="btn btn-danger">Se déconnecter</button>
+    </form>
+
+    <!-- Bouton de rafraîchissement du statut -->
+    <form name="refreshForm" action="$(link-refresh)" method="post">
+      <button type="submit" class="btn btn-outline">Actualiser le statut</button>
+    </form>
+
+    <div class="popup-hint">
+      Cette fenêtre peut être fermée sans interrompre votre connexion.
+    </div>
+  </div>
+
+  <div class="footer-note">
+    © 2026 Klink Tech — Tous droits réservés.<br>
+    Support : <a href="tel:+237679248277">+237 679 248 277</a>
+  </div>
+
+</div>
+
+<script>
+  /*
+    Auto-rafraîchissement du statut, basé sur la variable RouterOS
+    $(refresh-timeout) qui indique (en secondes) l'intervalle recommandé
+    par le routeur pour garder la session/popup à jour.
+    Si la variable n'est pas définie par le routeur, on utilise un
+    intervalle par défaut de 60 secondes.
+  */
+  (function () {
+    var refreshTimeout = parseInt("$(refresh-timeout)", 10);
+    if (isNaN(refreshTimeout) || refreshTimeout <= 0) {
+      refreshTimeout = 60;
+    }
+    setTimeout(function () {
+      document.forms['refreshForm'].submit();
+    }, refreshTimeout * 1000);
+  })();
+</script>
+
+</body>
+</html>

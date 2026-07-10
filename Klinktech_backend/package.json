@@ -1,0 +1,12 @@
+{
+  "name": "klinktech-payment-backend",
+  "version": "1.0.0",
+  "description": "Backend serverless (Vercel) pour le paiement Mobile Money via CamPay - Klink Tech",
+  "private": true,
+  "engines": {
+    "node": ">=18.x"
+  },
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}
